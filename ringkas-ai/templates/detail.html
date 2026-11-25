@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ s['judul'] }}{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><h1>{{ s['judul'] }}</h1><p class="muted">{{ s['dibuat']|tanggal }} · {{ s['kata_asli'] }} kata → {{ s['kata_ringkas'] }} kata · {{ s['panjang'] }}</p></div>
+  <a href="{{ url_for('riwayat') }}" class="btn ghost">← Kembali</a>
+</div>
+<div class="card">
+  <h2>Ringkasan</h2>
+  <div class="result" style="margin-top:12px" id="isi">{{ s['ringkasan'] }}</div>
+  {% if s['kata_kunci'] and user['plan'] != 'gratis' %}
+  <div style="margin-top:14px">{% for k in s['kata_kunci'].split(',') %}<span class="tag">{{ k }}</span>{% endfor %}</div>
+  {% endif %}
+  <div class="row" style="margin-top:14px"><button class="btn ghost sm" id="btn-salin" type="button">📋 Salin</button></div>
+</div>
+<div class="card" style="margin-top:18px">
+  <h2>Teks asli</h2>
+  <p class="muted" style="margin-top:12px;white-space:pre-wrap">{{ s['asli'] }}</p>
+</div>
+{% endblock %}

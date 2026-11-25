@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Masuk{% endblock %}
+{% block public %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <div class="brand" style="padding:0 0 10px">Ringkas<span>AI</span></div>
+    <h2>Masuk ke akun</h2>
+    <form method="post">
+      <label>Email</label>
+      <input type="email" name="email" required autofocus>
+      <label>Kata sandi</label>
+      <input type="password" name="sandi" required>
+      <button class="btn" style="width:100%;margin-top:20px">Masuk</button>
+    </form>
+    <p class="muted" style="margin-top:16px;text-align:center">Belum punya akun? <a href="{{ url_for('daftar') }}">Daftar</a></p>
+  </div>
+</div>
+{% endblock %}

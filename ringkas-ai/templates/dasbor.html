@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Dasbor{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Halo, {{ user['nama'].split()[0] }} 👋</h1>
+    <p class="muted">Ringkasan aktivitas Anda di Ringkas AI.</p>
+  </div>
+  <a href="{{ url_for('halaman_ringkas') }}" class="btn">✨ Ringkas Teks Baru</a>
+</div>
+
+<div class="grid g3">
+  <div class="card stat"><div class="num">{{ total }}</div><div class="lbl">Total ringkasan</div></div>
+  <div class="card stat"><div class="num">{{ "{:,}".format(hemat).replace(",", ".") }}</div><div class="lbl">Kata yang tidak perlu dibaca</div></div>
+  <div class="card stat"><div class="num">{{ menit_hemat }} mnt</div><div class="lbl">Perkiraan waktu hemat</div></div>
+  <div class="card stat">
+    <div class="num">{{ terpakai }}/{{ paket['kuota_harian'] }}</div><div class="lbl">Kuota hari ini · Paket {{ paket['nama'] }}</div>
+    <div class="progress"><div style="width: {{ [terpakai / paket['kuota_harian'] * 100, 100]|min }}%"></div></div>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:18px">
+  <div class="card">
+    <h2>Aktivitas 7 hari terakhir</h2>
+    <div class="bars">
+      {% for g in grafik %}
+      <div class="bar"><b>{{ g['jumlah'] }}</b><div class="fill" style="height: {{ (g['jumlah'] / maks * 100)|round|int }}px"></div>{{ g['hari'] }}</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="row spread"><h2>Ringkasan terbaru</h2><a href="{{ url_for('riwayat') }}" class="muted">Lihat semua</a></div>
+    {% if terbaru %}
+    <table>
+      {% for s in terbaru %}
+      <tr><td><a href="{{ url_for('detail_riwayat', sid=s['id']) }}">{{ s['judul'] }}</a><div class="muted">{{ s['dibuat']|tanggal }}</div></td></tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="muted" style="margin-top:14px">Belum ada ringkasan. Coba buat yang pertama!</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if user['plan'] == 'gratis' %}
+<div class="card" style="margin-top:18px;background:linear-gradient(120deg,#5b5bf0,#8b8bff);color:#fff">
+  <div class="row spread">
+    <div><h2>Butuh lebih banyak kuota?</h2><p>Upgrade ke Pro untuk 100 ringkasan per hari dan kata kunci otomatis.</p></div>
+    <a href="{{ url_for('langganan') }}" class="btn" style="background:#fff;color:var(--primary)">Lihat Paket</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Pengaturan{% endblock %}
+{% block content %}
+<div class="topbar"><div><h1>⚙️ Pengaturan</h1><p class="muted">Kelola profil dan keamanan akun.</p></div></div>
+<div class="grid g2">
+  <div class="card">
+    <h2>Profil</h2>
+    <form method="post">
+      <input type="hidden" name="aksi" value="profil">
+      <label>Nama</label>
+      <input type="text" name="nama" value="{{ user['nama'] }}" required>
+      <label>Email</label>
+      <input type="email" value="{{ user['email'] }}" disabled>
+      <button class="btn" style="margin-top:18px">Simpan</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Ganti kata sandi</h2>
+    <form method="post">
+      <input type="hidden" name="aksi" value="sandi">
+      <label>Kata sandi lama</label>
+      <input type="password" name="lama" required>
+      <label>Kata sandi baru</label>
+      <input type="password" name="baru" minlength="6" required>
+      <button class="btn" style="margin-top:18px">Perbarui</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

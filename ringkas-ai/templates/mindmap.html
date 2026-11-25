@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Mindmap{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>🧠 Mindmap</h1>
+    <p class="muted">Peta konsep dari ringkasanmu. Geser untuk menggerakkan, scroll untuk zoom, klik lingkaran untuk buka/tutup cabang.</p>
+  </div>
+</div>
+
+<div class="card">
+  {% if items %}
+  <label class="muted" for="pilihRingkasan">Pilih ringkasan</label>
+  <select id="pilihRingkasan" style="width:100%;padding:12px;border-radius:10px;border:1px solid #e5e7eb;margin:8px 0 18px">
+    {% for s in items %}
+    <option value="{{ s['id'] }}" {{ 'selected' if pilih == s['id'] }}>{{ s['judul'] }} · {{ s['dibuat']|tanggal }}</option>
+    {% endfor %}
+  </select>
+
+  <div id="mmError" class="muted" style="color:#dc2626;display:none"></div>
+  <svg id="mm" style="width:100%;height:560px;border:1px solid #e5e7eb;border-radius:12px;background:#fff"></svg>
+  <p class="muted" style="margin-top:10px">Butuh koneksi internet untuk memuat tampilan peta konsep.</p>
+  {% else %}
+  <p class="muted">Belum ada ringkasan. <a href="{{ url_for('halaman_ringkas') }}">Buat ringkasan dulu</a>, lalu kembali ke sini.</p>
+  {% endif %}
+</div>
+
+{% if items %}
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/markmap-lib"></script>
+<script src="https://cdn.jsdelivr.net/npm/markmap-view"></script>
+<script>
+(function () {
+  const sel = document.getElementById('pilihRingkasan');
+  const err = document.getElementById('mmError');
+  const svg = document.getElementById('mm');
+
+  async function muat() {
+    err.style.display = 'none';
+    svg.innerHTML = '';
+    try {
+      if (!window.markmap) throw new Error('Library peta konsep gagal dimuat. Periksa koneksi internet.');
+      const res = await fetch('/api/mindmap/' + sel.value);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal memuat mindmap.');
+      const transformer = new window.markmap.Transformer();
+      const { root } = transformer.transform(data.markdown);
+      window.markmap.Markmap.create('#mm', null, root);
+    } catch (e) {
+      err.textContent = e.message;
+      err.style.display = 'block';
+    }
+  }
+
+  sel.addEventListener('change', muat);
+  window.addEventListener('load', muat);
+})();
+</script>
+{% endif %}
+{% endblock %}

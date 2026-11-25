@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Flashcard{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>🗂️ Flashcard</h1>
+    <p class="muted">Isi bagian yang kosong, lalu klik kartu untuk melihat jawabannya.</p>
+  </div>
+</div>
+
+<div class="card">
+  {% if items %}
+  <label class="muted" for="pilihRingkasan">Pilih ringkasan</label>
+  <select id="pilihRingkasan" style="width:100%;padding:12px;border-radius:10px;border:1px solid #e5e7eb;margin:8px 0 18px">
+    {% for s in items %}
+    <option value="{{ s['id'] }}" {{ 'selected' if pilih == s['id'] }}>{{ s['judul'] }} · {{ s['dibuat']|tanggal }}</option>
+    {% endfor %}
+  </select>
+
+  <div id="fcError" class="muted" style="color:#dc2626;display:none"></div>
+
+  <div id="fcArea" style="display:none">
+    <div class="fc-progress">
+      <span id="fcInfo"></span>
+      <span id="fcHafal" style="color:#15803d;font-weight:600"></span>
+    </div>
+    <div class="fc-bar"><div id="fcBarIsi"></div></div>
+
+    <div class="fc-scene" id="fcScene" title="Klik untuk membalik kartu">
+      <div class="fc-card" id="fcCard">
+        <div class="fc-face fc-front"><div class="fc-tag">Pertanyaan</div><div id="fcDepan"></div></div>
+        <div class="fc-face fc-back"><div class="fc-tag">Jawaban</div><div id="fcBelakang" class="fc-jawab"></div></div>
+      </div>
+    </div>
+
+    <div class="fc-actions">
+      <button type="button" class="btn ghost" id="fcUlangi">🔁 Ulangi lagi</button>
+      <button type="button" class="btn" id="fcPaham">✅ Sudah hafal</button>
+    </div>
+    <p style="text-align:center;margin-top:12px"><a href="#" id="fcAcak" class="muted">🔀 Acak ulang kartu</a></p>
+  </div>
+
+  <div id="fcSelesai" style="display:none;text-align:center;padding:30px 0">
+    <div style="font-size:3rem">🎉</div>
+    <h2>Semua kartu sudah dihafal!</h2>
+    <button type="button" class="btn" id="fcMulai" style="margin-top:12px">Mulai lagi</button>
+  </div>
+  {% else %}
+  <p class="muted">Belum ada ringkasan. <a href="{{ url_for('halaman_ringkas') }}">Buat ringkasan dulu</a>, lalu kembali ke sini.</p>
+  {% endif %}
+</div>
+
+<style>
+  .fc-progress{display:flex;justify-content:space-between;font-size:.9rem;color:#64748b;margin-bottom:6px}
+  .fc-bar{height:8px;background:#e8eafd;border-radius:99px;overflow:hidden;margin-bottom:18px}
+  #fcBarIsi{height:100%;width:0;background:#5b5ef0;transition:width .3s}
+  .fc-scene{perspective:1000px;cursor:pointer;height:260px;margin-bottom:18px}
+  .fc-card{position:relative;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d}
+  .fc-card.flip{transform:rotateY(180deg)}
+  .fc-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:16px;padding:28px;
+    display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+    font-size:1.2rem;line-height:1.6;overflow:auto}
+  .fc-front{background:#f7f7ff;border:2px solid #c7c8f5}
+  .fc-back{background:#5b5ef0;color:#fff;transform:rotateY(180deg)}
+  .fc-tag{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;opacity:.65;margin-bottom:10px}
+  .fc-jawab{font-size:2rem;font-weight:700}
+  .fc-actions{display:flex;gap:12px}
+  .fc-actions .btn{flex:1}
+</style>
+
+<script>
+(function () {
+  const sel = document.getElementById('pilihRingkasan');
+  if (!sel) return;
+  const $ = id => document.getElementById(id);
+  let semua = [], deck = [], hafal = 0;
+
+  function acak(a) {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function tampil() {
+    if (!deck.length) {
+      $('fcArea').style.display = 'none';
+      $('fcSelesai').style.display = 'block';
+      return;
+    }
+    $('fcSelesai').style.display = 'none';
+    $('fcArea').style.display = 'block';
+    $('fcCard').classList.remove('flip');
+    $('fcDepan').textContent = deck[0].depan;
+    $('fcBelakang').textContent = deck[0].belakang;
+    $('fcInfo').textContent = 'Sisa ' + deck.length + ' kartu';
+    $('fcHafal').textContent = hafal + ' / ' + semua.length + ' hafal';
+    $('fcBarIsi').style.width = (semua.length ? (hafal / semua.length) * 100 : 0) + '%';
+  }
+
+  function mulai() {
+    deck = acak(semua);
+    hafal = 0;
+    tampil();
+  }
+
+  async function muat() {
+    $('fcError').style.display = 'none';
+    $('fcArea').style.display = 'none';
+    $('fcSelesai').style.display = 'none';
+    try {
+      const res = await fetch('/api/flashcard/' + sel.value);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal memuat flashcard.');
+      semua = data.kartu;
+      mulai();
+    } catch (e) {
+      $('fcError').textContent = e.message;
+      $('fcError').style.display = 'block';
+    }
+  }
+
+  $('fcScene').addEventListener('click', () => $('fcCard').classList.toggle('flip'));
+  $('fcPaham').addEventListener('click', () => { deck.shift(); hafal++; tampil(); });
+  $('fcUlangi').addEventListener('click', () => { deck.push(deck.shift()); tampil(); });
+  $('fcAcak').addEventListener('click', e => { e.preventDefault(); deck = acak(deck); tampil(); });
+  $('fcMulai').addEventListener('click', mulai);
+  sel.addEventListener('change', muat);
+  muat();
+})();
+</script>
+{% endblock %}

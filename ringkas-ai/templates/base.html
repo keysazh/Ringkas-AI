@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Ringkas AI{% endblock %} · Ringkas AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+{% if user %}
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">Ringkas<span>AI</span></div>
+    <nav class="nav">
+      <a href="{{ url_for('dasbor') }}" class="{{ 'active' if request.endpoint == 'dasbor' }}">📊 Dasbor</a>
+      <a href="{{ url_for('halaman_ringkas') }}" class="{{ 'active' if request.endpoint == 'halaman_ringkas' }}">✨ Ringkas AI</a>
+      <a href="{{ url_for('riwayat') }}" class="{{ 'active' if request.endpoint in ('riwayat','detail_riwayat') }}">🕘 Riwayat</a>
+      <a href="{{ url_for('flashcard') }}" class="{{ 'active' if request.endpoint == 'flashcard' }}">🗂️ Flashcard {% if not is_premium %}🔒{% endif %}</a>
+      <a href="{{ url_for('mindmap') }}" class="{{ 'active' if request.endpoint == 'mindmap' }}">🧠 Mindmap {% if not is_premium %}🔒{% endif %}</a>
+      <a href="{{ url_for('langganan') }}" class="{{ 'active' if request.endpoint == 'langganan' }}">💎 Langganan</a>
+      <a href="{{ url_for('pengaturan') }}" class="{{ 'active' if request.endpoint == 'pengaturan' }}">⚙️ Pengaturan</a>
+    </nav>
+    <div class="bottom">
+      <div><strong>{{ user['nama'] }}</strong></div>
+      <div class="muted" style="margin-bottom:8px">{{ user['email'] }}</div>
+      <span class="plan-badge">{{ paket['nama'] }}</span>
+      <div class="muted" style="margin-top:10px">Kuota hari ini: {{ terpakai }}/{{ paket['kuota_harian'] }}</div>
+      <div class="progress"><div style="width: {{ [terpakai / paket['kuota_harian'] * 100, 100]|min }}%"></div></div>
+      <p style="margin-top:14px"><a href="{{ url_for('keluar') }}">Keluar →</a></p>
+    </div>
+  </aside>
+  <main class="main">
+    {% with pesan = get_flashed_messages(with_categories=true) %}
+      {% for kat, p in pesan %}<div class="flash {{ kat }}">{{ p }}</div>{% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% else %}
+  {% with pesan = get_flashed_messages(with_categories=true) %}
+    {% for kat, p in pesan %}<div class="flash {{ kat }}" style="margin:16px 6vw">{{ p }}</div>{% endfor %}
+  {% endwith %}
+  {% block public %}{% endblock %}
+{% endif %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

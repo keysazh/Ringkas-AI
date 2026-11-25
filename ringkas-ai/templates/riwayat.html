@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Riwayat{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><h1>🕘 Riwayat</h1><p class="muted">Semua ringkasan yang pernah Anda buat.</p></div>
+  <form method="get" class="row">
+    <input type="search" name="q" value="{{ q }}" placeholder="Cari ringkasan…" style="width:240px">
+    <button class="btn">Cari</button>
+  </form>
+</div>
+
+<div class="card">
+  {% if items %}
+  <table>
+    <thead><tr><th>Judul</th><th>Kata</th><th>Dibuat</th><th></th></tr></thead>
+    <tbody>
+    {% for s in items %}
+      <tr>
+        <td><a href="{{ url_for('detail_riwayat', sid=s['id']) }}"><strong>{{ s['judul'] }}</strong></a>
+          <div class="muted">{{ s['ringkasan'][:110] }}{% if s['ringkasan']|length > 110 %}…{% endif %}</div></td>
+        <td>{{ s['kata_asli'] }} → {{ s['kata_ringkas'] }}</td>
+        <td>{{ s['dibuat']|tanggal }}</td>
+        <td>
+          <form method="post" action="{{ url_for('hapus_riwayat', sid=s['id']) }}" onsubmit="return confirm('Hapus ringkasan ini?')">
+            <button class="btn danger sm">Hapus</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if user['plan'] == 'gratis' %}
+  <p class="muted" style="margin-top:14px">Paket Gratis menampilkan {{ batas }} ringkasan terakhir. <a href="{{ url_for('langganan') }}">Upgrade</a> untuk riwayat tanpa batas.</p>
+  {% endif %}
+  {% else %}
+  <p class="muted">{% if q %}Tidak ada hasil untuk "{{ q }}".{% else %}Belum ada ringkasan.{% endif %}</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Langganan{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>💎 Langganan</h1>
+    <p class="muted">
+      Paket aktif: <strong>{{ paket['nama'] }}</strong>
+      {% if user['plan_berakhir'] %}· berlaku sampai {{ user['plan_berakhir']|tanggal }}{% endif %}
+    </p>
+  </div>
+</div>
+
+<div class="plans">
+  {% for kode, p in PLANS.items() %}
+  <div class="card plan {{ 'current' if kode == user['plan'] }}">
+    {% if kode == 'pro' %}<span class="ribbon">Populer</span>{% endif %}
+    <h2>{{ p['nama'] }}</h2>
+    <div class="price">{{ p['harga']|rupiah }}<small>/bulan</small></div>
+    <ul>{% for f in p['fitur'] %}<li>{{ f }}</li>{% endfor %}</ul>
+    {% if kode == user['plan'] %}
+      <button class="btn ghost" style="width:100%" disabled>Paket saat ini</button>
+    {% else %}
+      <form method="post" action="{{ url_for('pilih_paket') }}">
+        <input type="hidden" name="paket" value="{{ kode }}">
+        <button class="btn" style="width:100%">{{ 'Pilih Gratis' if kode == 'gratis' else 'Berlangganan' }}</button>
+      </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card" style="margin-top:24px">
+  <h2>Riwayat pembayaran</h2>
+  {% if pembayaran %}
+  <table>
+    <thead><tr><th>Tanggal</th><th>Paket</th><th>Jumlah</th></tr></thead>
+    <tbody>
+    {% for b in pembayaran %}
+      <tr><td>{{ b['dibuat']|tanggal }}</td><td>{{ PLANS[b['plan']]['nama'] }}</td><td>{{ b['jumlah']|rupiah }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted" style="margin-top:10px">Belum ada pembayaran.</p>
+  {% endif %}
+  <p class="muted" style="margin-top:14px">ℹ️ Pembayaran masih berupa simulasi. Hubungkan ke Midtrans/Xendit untuk pembayaran sungguhan.</p>
+</div>
+
+
+<style>
+  .plan{display:flex;flex-direction:column}
+  .plan ul{margin-bottom:24px}
+  .plan > form,
+  .plan > button{margin-top:auto}
+  .pay-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:999;padding:16px}
+  .pay-overlay.show{display:flex}
+  .pay-modal{background:#fff;border-radius:18px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .pay-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;text-align:left}
+  .pay-head h3{margin:0;font-size:1.25rem}
+  .pay-close{background:none;border:none;font-size:1.6rem;cursor:pointer;color:#64748b}
+  .pay-summary{background:#f1f2ff;border-radius:12px;padding:14px 16px;margin:14px 0 18px;display:flex;justify-content:space-between;align-items:center;text-align:left}
+  .pay-summary b{color:#5b5ef0;font-size:1.15rem}
+  .pay-btn{width:100%;background:#5b5ef0;color:#fff;border:none;border-radius:10px;padding:14px;font-size:1rem;font-weight:600;cursor:pointer;margin-top:8px}
+  .pay-btn.sec{background:#fff;color:#5b5ef0;border:2px solid #5b5ef0}
+  .qris-box{text-align:center}
+  .qris-frame{display:inline-block;padding:16px;border:2px dashed #cbd5e1;border-radius:14px;margin:10px 0}
+  #qrcode{width:220px;height:220px;display:flex;align-items:center;justify-content:center}
+  .qris-timer{font-weight:700;color:#dc2626;font-size:1.1rem}
+  .qris-hint{font-size:.85rem;color:#64748b;margin:8px 0 14px}
+</style>
+
+<div class="pay-overlay" id="payOverlay">
+  <div class="pay-modal qris-box">
+    <div class="pay-head"><h3>Bayar dengan QRIS</h3><button type="button" class="pay-close" onclick="tutupBayar()">&times;</button></div>
+    <div class="pay-summary">
+      <div><div style="font-size:.8rem;color:#64748b">Paket</div><div id="sumPaket" style="font-weight:600"></div></div>
+      <b id="sumHarga"></b>
+    </div>
+    <div class="qris-hint">Scan QR di bawah memakai aplikasi e-wallet atau m-banking</div>
+    <div class="qris-frame"><div id="qrcode"></div></div>
+    <div class="qris-hint">Berlaku selama <span class="qris-timer" id="qrisTimer">15:00</span></div>
+    <button type="button" class="pay-btn" id="btnSudahBayar">Saya Sudah Bayar</button>
+    <button type="button" class="pay-btn sec" onclick="tutupBayar()">Batal</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function () {
+  // Harga per paket (kunci = nilai paket yang dikirim form, huruf kecil)
+  const HARGA = { pro: 49000, bisnis: 149000 };
+  const NAMA  = { pro: 'Pro',  bisnis: 'Bisnis' };
+
+  let formAktif = null, planKey = '', timerId = null;
+  const $ = id => document.getElementById(id);
+  const rupiah = n => 'Rp ' + n.toLocaleString('id-ID');
+
+  // Klik "Berlangganan" -> langsung tampil QRIS
+  document.querySelectorAll('form[action*="langganan/pilih"]').forEach(form => {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      formAktif = form;
+      const input = form.querySelector('input[name]:not([type=submit])');
+      planKey = input ? String(input.value).toLowerCase() : '';
+      if (!HARGA[planKey]) { form.submit(); return; }   // paket tak dikenal / Gratis -> alur lama
+      $('sumPaket').textContent = 'Paket ' + NAMA[planKey];
+      $('sumHarga').textContent = rupiah(HARGA[planKey]);
+      $('payOverlay').classList.add('show');
+      tampilkanQris();
+    });
+  });
+
+  function tampilkanQris() {
+    $('qrcode').innerHTML = '';
+    // GANTI teks ini dengan qr_string asli dari payment gateway
+    new QRCode($('qrcode'), { text: 'DEMO-QRIS-' + planKey + '-' + Date.now(), width: 220, height: 220 });
+    mulaiTimer(15 * 60);
+  }
+
+  function mulaiTimer(detik) {
+    clearInterval(timerId);
+    $('qrisTimer').textContent = '15:00';
+    timerId = setInterval(() => {
+      detik--;
+      const m = String(Math.floor(detik / 60)).padStart(2, '0');
+      const s = String(detik % 60).padStart(2, '0');
+      $('qrisTimer').textContent = m + ':' + s;
+      if (detik <= 0) { tutupBayar(); alert('QR kedaluwarsa, silakan klik Berlangganan lagi.'); }
+    }, 1000);
+  }
+
+  // Setelah bayar -> kirim form asli, jadi backend yang mencatat pembayaran & ganti paket
+  $('btnSudahBayar').addEventListener('click', () => {
+    clearInterval(timerId);
+    if (formAktif) formAktif.submit();   // .submit() tidak memicu handler di atas
+  });
+
+  window.tutupBayar = function () {
+    clearInterval(timerId);
+    $('payOverlay').classList.remove('show');
+  };
+  $('payOverlay').addEventListener('click', e => { if (e.target.id === 'payOverlay') tutupBayar(); });
+})();
+</script>
+
+{% endblock %}

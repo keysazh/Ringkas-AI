@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Ringkas AI{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>✨ Ringkas AI</h1>
+    <p class="muted">Tempel teks atau unggah file (PDF, Word, TXT), pilih panjang ringkasan, lalu klik Ringkas.</p>
+  </div>
+</div>
+
+<div class="grid g2">
+  <!-- KIRI: INPUT -->
+  <div class="card">
+    <label style="margin-top:0">Judul (opsional)</label>
+    <input type="text" id="judul" placeholder="Misal: Berita ekonomi hari ini">
+
+    <label>Unggah file (opsional)</label>
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="file-input" accept=".pdf,.docx,.txt" hidden>
+      <div id="dz-kosong">
+        <div style="font-size:28px">📄</div>
+        <strong>Klik atau seret file ke sini</strong>
+        <p class="muted">PDF, DOCX, atau TXT · maks. 5 MB</p>
+      </div>
+      <div id="dz-info" class="hidden">
+        <span>📎 <strong id="file-nama"></strong> <span class="muted" id="file-ukuran"></span></span>
+        <button class="btn ghost sm" id="btn-hapus-file" type="button">Hapus</button>
+      </div>
+    </div>
+
+    <label>Teks yang ingin diringkas <span class="muted">(atau tempel langsung)</span></label>
+    <textarea id="teks" placeholder="Tempel teks di sini (minimal 20 kata)…" data-maks="{{ paket['maks_karakter'] }}"></textarea>
+    <div class="counter"><span id="hitung">0</span> / {{ "{:,}".format(paket['maks_karakter']).replace(",", ".") }} karakter</div>
+
+    <label>Panjang ringkasan</label>
+    <select id="panjang">
+      <option value="pendek">Pendek (~20%)</option>
+      <option value="sedang" selected>Sedang (~35%)</option>
+      <option value="panjang">Panjang (~50%)</option>
+    </select>
+
+    <div class="row" style="margin-top:18px">
+      <button class="btn" id="btn-ringkas" type="button">Ringkas Sekarang</button>
+      <button class="btn ghost" id="btn-bersih" type="button">Bersihkan</button>
+    </div>
+    <div id="error" class="flash error hidden" style="margin-top:14px"></div>
+  </div>
+
+  <!-- KANAN: HASIL -->
+  <div class="card">
+    <h2>Hasil ringkasan</h2>
+    <p class="muted" id="placeholder" style="margin-top:12px">Hasil akan muncul di sini.</p>
+    <div id="loading" class="hidden muted" style="margin-top:12px">⏳ Sedang meringkas…</div>
+
+    <div id="hasil" class="hidden">
+      <!-- 1. Info sumber -->
+      <p class="muted" id="meta" style="margin:8px 0 12px"></p>
+
+      <!-- 2. Statistik -->
+      <div class="row" style="gap:8px;margin-bottom:12px">
+        <span class="badge">📝 Asli: <b id="st-asli">0</b> kata</span>
+        <span class="badge">✂️ Ringkasan: <b id="st-ringkas">0</b> kata</span>
+        <span class="badge">⚡ Hemat: <b id="st-hemat">0</b>%</span>
+      </div>
+
+      <!-- 3. Isi ringkasan -->
+      <div class="result" id="isi"></div>
+
+      <!-- 4. Kata kunci -->
+      <div id="kunci" style="margin-top:14px"></div>
+
+      <!-- 5. Aksi -->
+      <div class="row" style="margin-top:14px">
+        <button class="btn ghost sm" id="btn-salin" type="button">📋 Salin</button>
+        <button class="btn ghost sm" id="btn-unduh" type="button">⬇️ Unduh .txt</button>
+        <a class="btn ghost sm" id="link-detail" href="#">Buka di riwayat</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
