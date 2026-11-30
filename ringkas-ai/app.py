@@ -1,23 +1,23 @@
-"""Ringkas AI - aplikasi web peringkas teks (Flask + SQLite)."""
+"""Ringkas AI - aplikasi web peringkas teks (Flask + Postgres/Supabase)."""
 import io
 import os
 import re
-import sqlite3
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta
 from functools import wraps
 
+import psycopg2
+import psycopg2.extras
 from docx import Document
 from flask import (Flask, flash, g, jsonify, redirect, render_template,
                    request, session, url_for)
 from pypdf import PdfReader
 from werkzeug.security import check_password_hash, generate_password_hash
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "ringkas.db")
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="public", static_url_path="")
 app.secret_key = os.environ.get("SECRET_KEY", "ganti-ini-di-produksi")
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB
 
@@ -68,7 +68,7 @@ KONTAK = {
 # ----------------------------------------------------------------------------
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     nama TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS users (
     dibuat TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS summaries (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     judul TEXT NOT NULL,
     asli TEXT NOT NULL,
@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS visitors (
     kunjungan INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS payments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     plan TEXT NOT NULL,
     jumlah INTEGER NOT NULL,
@@ -106,10 +106,54 @@ CREATE TABLE IF NOT EXISTS payments (
 """
 
 
+class DB:
+    """Pembungkus tipis agar sintaks db.execute(sql, params) tetap sama."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def execute(self, sql, params=()):
+        cur = self.conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(sql.replace("?", "%s"), params)
+        return cur
+
+    def commit(self):
+        self.conn.commit()
+
+    def rollback(self):
+        self.conn.rollback()
+
+    def close(self):
+        self.conn.close()
+
+
+def _koneksi():
+    if not DATABASE_URL:
+        raise RuntimeError("Environment variable DATABASE_URL belum diisi.")
+    return psycopg2.connect(DATABASE_URL, sslmode=os.environ.get("DB_SSLMODE", "require"), connect_timeout=10)
+
+
+_skema_siap = False
+
+
+def init_db():
+    global _skema_siap
+    if _skema_siap:
+        return
+    conn = _koneksi()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(SCHEMA)
+        conn.commit()
+        _skema_siap = True
+    finally:
+        conn.close()
+
+
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
+        init_db()
+        g.db = DB(_koneksi())
     return g.db
 
 
@@ -117,12 +161,10 @@ def get_db():
 def close_db(_exc):
     db = g.pop("db", None)
     if db is not None:
-        db.close()
-
-
-def init_db():
-    with sqlite3.connect(DB_PATH) as db:
-        db.executescript(SCHEMA)
+        try:
+            db.close()
+        except Exception:
+            pass
 
 
 def now():
@@ -301,7 +343,7 @@ def catat_pengunjung():
         vid = uuid.uuid4().hex
 
     if baris is None:
-        db.execute("INSERT OR IGNORE INTO visitors (vid,pertama,terakhir,kunjungan) VALUES (?,?,?,1)",
+        db.execute("INSERT INTO visitors (vid,pertama,terakhir,kunjungan) VALUES (?,?,?,1) ON CONFLICT (vid) DO NOTHING",
                    (vid, waktu, waktu))
         g.set_vid = vid
     else:
@@ -358,13 +400,14 @@ def daftar():
             db = get_db()
             try:
                 cur = db.execute(
-                    "INSERT INTO users (nama,email,password_hash,dibuat) VALUES (?,?,?,?)",
+                    "INSERT INTO users (nama,email,password_hash,dibuat) VALUES (?,?,?,?) RETURNING id",
                     (nama, email, generate_password_hash(sandi), now()))
+                session["user_id"] = cur.fetchone()["id"]
                 db.commit()
-                session["user_id"] = cur.lastrowid
                 flash("Akun berhasil dibuat. Selamat datang!", "ok")
                 return redirect(url_for("dasbor"))
-            except sqlite3.IntegrityError:
+            except psycopg2.IntegrityError:
+                db.rollback()
                 flash("Email sudah terdaftar.", "error")
     return render_template("daftar.html")
 
@@ -455,13 +498,14 @@ def api_ringkas():
     db = get_db()
     cur = db.execute(
         "INSERT INTO summaries (user_id,judul,asli,ringkasan,kata_kunci,panjang,kata_asli,kata_ringkas,dibuat) "
-        "VALUES (?,?,?,?,?,?,?,?,?)",
+        "VALUES (?,?,?,?,?,?,?,?,?) RETURNING id",
         (u["id"], judul[:120], teks, ringkasan, ",".join(kata_kunci), panjang,
          hitung_kata(teks), hitung_kata(ringkasan), now()))
+    new_id = cur.fetchone()["id"]
     db.commit()
 
     return jsonify(
-        id=cur.lastrowid, judul=judul, ringkasan=ringkasan,
+        id=new_id, judul=judul, ringkasan=ringkasan,
         kata_kunci=kata_kunci if u["plan"] != "gratis" else [],
         kata_asli=hitung_kata(teks), kata_ringkas=hitung_kata(ringkasan),
         sisa_kuota=paket["kuota_harian"] - terpakai - 1)
@@ -538,7 +582,7 @@ def riwayat():
     sql = "SELECT * FROM summaries WHERE user_id=?"
     args = [u["id"]]
     if q:
-        sql += " AND (judul LIKE ? OR ringkasan LIKE ?)"
+        sql += " AND (judul ILIKE ? OR ringkasan ILIKE ?)"
         args += [f"%{q}%", f"%{q}%"]
     sql += " ORDER BY id DESC"
     if u["plan"] == "gratis":
@@ -748,7 +792,6 @@ def pengaturan():
     return render_template("pengaturan.html")
 
 
-init_db()
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

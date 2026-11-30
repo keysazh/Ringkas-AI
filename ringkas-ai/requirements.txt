@@ -1,4 +1,4 @@
-Flask>=3.0
-requests
-pypdf
+flask
 python-docx
+pypdf
+psycopg2-binary
