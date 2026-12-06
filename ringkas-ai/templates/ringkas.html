@@ -73,9 +73,28 @@
       <div class="row" style="margin-top:14px">
         <button class="btn ghost sm" id="btn-salin" type="button">📋 Salin</button>
         <button class="btn ghost sm" id="btn-unduh" type="button">⬇️ Unduh .txt</button>
+        <a class="btn ghost sm" id="link-pdf" href="/riwayat/terbaru/unduh/pdf">⬇️ Unduh PDF</a>
+        <a class="btn ghost sm" id="link-docx" href="/riwayat/terbaru/unduh/docx">⬇️ Unduh Word</a>
         <a class="btn ghost sm" id="link-detail" href="#">Buka di riwayat</a>
       </div>
     </div>
   </div>
 </div>
+
+<script>
+(function () {
+  // Tombol PDF/Word mengikuti nomor ringkasan yang diisi app.js pada tautan "Buka di riwayat".
+  const detail = document.getElementById('link-detail');
+  const pdf = document.getElementById('link-pdf');
+  const docx = document.getElementById('link-docx');
+  function sinkron() {
+    const m = (detail.getAttribute('href') || '').match(/\/riwayat\/(\d+)/);
+    if (!m) return;
+    pdf.href = '/riwayat/' + m[1] + '/unduh/pdf';
+    docx.href = '/riwayat/' + m[1] + '/unduh/docx';
+  }
+  new MutationObserver(sinkron).observe(detail, {attributes: true, attributeFilter: ['href']});
+  sinkron();
+})();
+</script>
 {% endblock %}

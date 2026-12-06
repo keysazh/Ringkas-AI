@@ -11,7 +11,12 @@
   {% if s['kata_kunci'] and user['plan'] != 'gratis' %}
   <div style="margin-top:14px">{% for k in s['kata_kunci'].split(',') %}<span class="tag">{{ k }}</span>{% endfor %}</div>
   {% endif %}
-  <div class="row" style="margin-top:14px"><button class="btn ghost sm" id="btn-salin" type="button">📋 Salin</button></div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn ghost sm" id="btn-salin" type="button">📋 Salin</button>
+    <a class="btn ghost sm" href="{{ url_for('unduh_ringkasan', sid=s['id'], fmt='txt') }}">⬇️ Unduh .txt</a>
+    <a class="btn ghost sm" href="{{ url_for('unduh_ringkasan', sid=s['id'], fmt='pdf') }}">⬇️ Unduh PDF</a>
+    <a class="btn ghost sm" href="{{ url_for('unduh_ringkasan', sid=s['id'], fmt='docx') }}">⬇️ Unduh Word</a>
+  </div>
 </div>
 <div class="card" style="margin-top:18px">
   <h2>Teks asli</h2>
