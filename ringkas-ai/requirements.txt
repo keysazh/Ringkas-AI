@@ -3,3 +3,4 @@ python-docx
 pypdf
 psycopg2-binary
 reportlab
+requests
