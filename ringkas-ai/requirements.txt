@@ -4,3 +4,4 @@ pypdf
 psycopg2-binary
 reportlab
 requests
+python-dotenv
