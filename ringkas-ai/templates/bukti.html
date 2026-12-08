@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Bukti Pembayaran{% endblock %}
+{% block content %}
+<style>
+  .struk{max-width:480px;margin:24px auto}
+  .struk table{width:100%;border-collapse:collapse;margin:16px 0}
+  .struk td{padding:9px 0;border-bottom:1px dashed #e2e8f0;vertical-align:top}
+  .struk td:last-child{text-align:right;font-weight:600}
+  .ok{color:#16a34a}.wait{color:#d97706}.fail{color:#dc2626}
+  @media print{
+    body *{visibility:hidden}
+    .struk,.struk *{visibility:visible}
+    .struk{position:absolute;left:0;top:0;width:100%;box-shadow:none}
+    .no-print{display:none!important}
+  }
+</style>
+
+<div class="card struk">
+  <h2>Ringkas<span style="color:#14b8a6">AI</span></h2>
+
+  {% if t['status'] == 'settlement' %}
+    <h3 class="ok">✔ Pembayaran Berhasil</h3>
+  {% elif t['status'] == 'pending' %}
+    <h3 class="wait">⏳ Menunggu Pembayaran</h3>
+    <p class="muted">Selesaikan pembayaran, lalu muat ulang halaman ini.</p>
+  {% else %}
+    <h3 class="fail">✖ Pembayaran {{ t['status']|capitalize }}</h3>
+  {% endif %}
+
+  <table>
+    <tr><td>No. Order</td><td>{{ t['order_id'] }}</td></tr>
+    <tr><td>Nama</td><td>{{ user['nama'] if 'nama' in user.keys() else user['email'] }}</td></tr>
+    <tr><td>Email</td><td>{{ user['email'] }}</td></tr>
+    <tr><td>Paket</td><td>{{ PLANS[t['plan']]['nama'] }} (1 bulan)</td></tr>
+    <tr><td>Metode</td><td>{{ t['metode'] }}</td></tr>
+    <tr><td>Total</td><td>{{ t['jumlah']|rupiah }}</td></tr>
+    <tr><td>Dibuat</td><td>{{ t['dibuat']|tanggal }}</td></tr>
+    {% if t['dibayar'] %}<tr><td>Dibayar</td><td>{{ t['dibayar']|tanggal }}</td></tr>{% endif %}
+    {% if t['midtrans_id'] %}<tr><td>ID Transaksi</td><td style="font-size:.8rem">{{ t['midtrans_id'] }}</td></tr>{% endif %}
+  </table>
+
+  <div class="no-print" style="display:flex;gap:8px">
+    {% if t['status'] == 'settlement' %}
+      <button class="btn" style="flex:1" onclick="window.print()">Cetak / Simpan PDF</button>
+    {% elif t['status'] == 'pending' %}
+      <button class="btn" style="flex:1" onclick="location.reload()">Cek Status</button>
+    {% endif %}
+    <a class="btn ghost" style="flex:1;text-align:center" href="{{ url_for('langganan') }}">Kembali</a>
+  </div>
+</div>
+{% endblock %}

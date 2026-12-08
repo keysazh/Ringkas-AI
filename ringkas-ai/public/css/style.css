@@ -112,6 +112,136 @@ th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: up
 .auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .auth-card { width: 100%; max-width: 410px; }
 
+/* Testimoni / Ulasan Pengguna */
+.testimoni-section {
+  background: linear-gradient(180deg, #f3f8ff 0%, #ffffff 100%);
+  padding: 72px 20px;
+}
+.testimoni-container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.testimoni-title {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 10px;
+}
+.testimoni-subtitle {
+  text-align: center;
+  color: #64748b;
+  font-size: 1rem;
+  max-width: 580px;
+  margin: 0 auto 32px;
+  line-height: 1.6;
+}
+.testimoni-form {
+  max-width: 640px;
+  margin: 0 auto 48px;
+  background: #ffffff;
+  padding: 24px;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  border: 1px solid #e2e8f0;
+}
+.testimoni-form .form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.testimoni-form input,
+.testimoni-form textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  min-height: unset;
+}
+.testimoni-form input:focus,
+.testimoni-form textarea:focus {
+  outline: none;
+  border-color: #5b5ef0;
+}
+.btn-kirim-ulasan {
+  margin-top: 12px;
+  background: #5b5ef0;
+  color: #ffffff;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  width: 100%;
+  font-family: inherit;
+}
+.btn-kirim-ulasan:hover {
+  background: #484be0;
+}
+.testimoni-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+.testimoni-card {
+  background-color: #eaf3ff;
+  border-radius: 20px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.testimoni-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+.testimoni-quote {
+  font-style: italic;
+  color: #1e293b;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  margin: 0 0 24px 0;
+}
+.testimoni-author {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.testimoni-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  color: #e67e22;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.1rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  flex-shrink: 0;
+}
+.testimoni-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #0f172a;
+}
+.testimoni-role {
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+@media (max-width: 600px) {
+  .testimoni-form .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 800px) {
   .app { flex-direction: column; }
   .sidebar { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; padding: 12px; }

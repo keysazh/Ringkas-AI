@@ -1,0 +1,9 @@
+<!-- ===== Tempel di templates/detail.html, dekat tombol Salin / Hapus ===== -->
+<a class="btn ghost" href="{{ url_for('unduh_ringkasan', sid=s['id'], fmt='pdf') }}">⬇️ Unduh PDF</a>
+<a class="btn ghost" href="{{ url_for('unduh_ringkasan', sid=s['id'], fmt='docx') }}">⬇️ Unduh Word</a>
+
+<!-- ===== Untuk templates/ringkas.html: setelah hasil muncul, id ada di respons API (data.id) =====
+Contoh di JavaScript yang menampilkan hasil:
+  html += `<a class="btn ghost" href="/riwayat/${data.id}/unduh/pdf">⬇️ Unduh PDF</a>
+           <a class="btn ghost" href="/riwayat/${data.id}/unduh/docx">⬇️ Unduh Word</a>`;
+-->

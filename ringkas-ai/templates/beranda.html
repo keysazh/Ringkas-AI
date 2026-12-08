@@ -47,7 +47,7 @@
   .lp-chips span{background:#e6faf7;color:#0f766e;font-size:.8rem;font-weight:600;padding:4px 10px;border-radius:99px}
   .lp-hemat{display:inline-block;background:#e6faf7;color:#0f766e;font-weight:700;font-size:.9rem;padding:5px 14px;border-radius:99px;margin-bottom:12px}
 
-  /* section umum */
+  /* section umum & efek timbul kotak */
   .lp-sec{padding:64px 0}
   .lp-sec.alt{background:#f8f9ff}
   .lp-sec h2{font-size:2rem;margin:0 0 8px;text-align:center;font-weight:800}
@@ -56,6 +56,10 @@
   .lp-grid.c4{grid-template-columns:repeat(4,1fr)}
   .lp-grid.c3{grid-template-columns:repeat(3,1fr)}
   .lp-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;height:100%}
+  .lp-card.klik-timbul{cursor:pointer;transition:transform .22s ease, box-shadow .22s ease, border-color .22s ease, background .22s ease}
+  .lp-card.klik-timbul:hover{transform:translateY(-8px);box-shadow:0 18px 36px rgba(91,94,240,.18);border-color:#c7c9fb}
+  .lp-card.klik-timbul:active{transform:translateY(-3px) scale(0.99)}
+  .lp-card.klik-timbul.terpilih{transform:translateY(-10px) scale(1.02);box-shadow:0 22px 44px rgba(91,94,240,.26);border:2px solid var(--brand);background:#fafaff}
   .lp-card .ic{font-size:1.8rem;margin-bottom:10px}
   .lp-card h3{margin:0 0 6px;font-size:1.1rem}
   .lp-card p{margin:0;color:var(--muted);font-size:.95rem}
@@ -69,7 +73,7 @@
   .lp-stat span{color:var(--muted);font-size:.95rem}
 
   /* paket */
-  .lp-plan{border:2px solid var(--brand);position:relative}
+  .lp-plan{border:2px solid var(--brand);position:relative;display:flex;flex-direction:column;justify-content:space-between;color:var(--ink)}
   .lp-plan .tag{position:absolute;top:-12px;right:18px;background:var(--brand2);color:#fff;font-size:.75rem;
                 font-weight:700;padding:3px 12px;border-radius:99px}
   .lp-plan .harga{font-size:1.9rem;font-weight:800;margin:6px 0 12px}
@@ -78,7 +82,17 @@
   .lp-plan li{padding:4px 0;color:var(--ink);font-size:.95rem}
   .lp-plan li::before{content:"✓ ";color:var(--brand2);font-weight:700}
 
-  /* banner ajakan + footer kontak (gaya InstaLaman) */
+  /* FAQ / Pertanyaan yang sering muncul */
+  .lp-faq-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;align-items:start;max-width:960px;margin:0 auto}
+  .lp-faq-item{border-top:1px solid #e2e8f0;padding:18px 4px;cursor:pointer;transition:background .15s}
+  .lp-faq-item:last-child{border-bottom:1px solid #e2e8f0}
+  .lp-faq-q{display:flex;justify-content:space-between;align-items:center;gap:16px;font-weight:700;font-size:1rem;color:var(--ink)}
+  .lp-faq-icon{color:#ec4899;font-size:1.35rem;font-weight:700;line-height:1;transition:transform .2s ease;flex-shrink:0}
+  .lp-faq-item.aktif .lp-faq-icon{transform:rotate(45deg)}
+  .lp-faq-a{display:none;color:var(--muted);font-size:.94rem;margin-top:10px;line-height:1.6}
+  .lp-faq-item.aktif .lp-faq-a{display:block}
+
+  /* banner ajakan + footer kontak */
   .lp-banner{background:linear-gradient(120deg,#e6e9ff 0%,#e3f8f4 100%);border-radius:32px;text-align:center;padding:56px 24px;margin:8px 0 64px}
   .lp-banner h2{font-size:2rem;font-weight:800;margin:0 0 8px}
   .lp-banner p{color:var(--muted);margin:0 0 24px}
@@ -105,7 +119,11 @@
     .lp-grid.c3{grid-template-columns:1fr}
     .lp-links{display:none}
   }
-  @media (max-width:760px){ .lp-kontak{grid-template-columns:1fr;row-gap:20px} }
+  @media (max-width:760px){
+    .lp-kontak{grid-template-columns:1fr;row-gap:20px}
+    .lp-faq-grid{grid-template-columns:1fr}
+    .lp-faq-col:first-child .lp-faq-item:last-child{border-bottom:none}
+  }
   @media (max-width:520px){ .lp-grid.c4,.lp-stats{grid-template-columns:1fr} .lp-actions .ghost{display:none} }
 </style>
 
@@ -121,6 +139,8 @@
           <a class="nl" href="#cara-kerja">Cara kerja</a>
           <a class="nl" href="#fitur">Fitur</a>
           <a class="nl" href="#harga">Harga</a>
+          <a class="nl" href="#faq">FAQ</a>
+          <a class="nl" href="#ulasan">Ulasan</a>
           <a class="nl" href="#kontak">Kontak</a>
         </div>
         <div class="lp-actions">
@@ -174,9 +194,9 @@
       <h2>Cara kerjanya</h2>
       <p class="sub">Tiga langkah saja, tanpa pengaturan rumit.</p>
       <div class="lp-grid c3">
-        <div class="lp-card lp-step"><div class="no">1</div><h3>Daftar &amp; masuk</h3><p>Buat akun gratis dengan email Anda.</p></div>
-        <div class="lp-card lp-step"><div class="no">2</div><h3>Tempel atau unggah teks</h3><p>Masukkan bacaan, lalu pilih panjang ringkasan.</p></div>
-        <div class="lp-card lp-step"><div class="no">3</div><h3>Dapatkan ringkasan</h3><p>Hasilnya tersimpan di riwayat dan siap dipelajari.</p></div>
+        <div class="lp-card lp-step klik-timbul" onclick="buatKotakTimbul(this)"><div class="no">1</div><h3>Daftar &amp; masuk</h3><p>Buat akun gratis dengan email Anda.</p></div>
+        <div class="lp-card lp-step klik-timbul" onclick="buatKotakTimbul(this)"><div class="no">2</div><h3>Tempel atau unggah teks</h3><p>Masukkan bacaan, lalu pilih panjang ringkasan.</p></div>
+        <div class="lp-card lp-step klik-timbul" onclick="buatKotakTimbul(this)"><div class="no">3</div><h3>Dapatkan ringkasan</h3><p>Hasilnya tersimpan di riwayat dan siap dipelajari.</p></div>
       </div>
     </div>
   </section>
@@ -187,10 +207,10 @@
       <h2>Fitur utama</h2>
       <p class="sub">Semua yang dibutuhkan untuk merangkum bacaan panjang dengan cepat.</p>
       <div class="lp-grid c4">
-        <div class="lp-card"><div class="ic">⚡</div><h3>Ringkas instan</h3><p>Pilih panjang ringkasan: pendek, sedang, atau panjang.</p></div>
-        <div class="lp-card"><div class="ic">📄</div><h3>Unggah dokumen</h3><p>Dukung PDF, Word (.docx), dan TXT langsung dari komputer.</p></div>
-        <div class="lp-card"><div class="ic">🏷️</div><h3>Kata kunci otomatis</h3><p>Temukan istilah penting dari teks dalam sekali lihat.</p></div>
-        <div class="lp-card"><div class="ic">🗂️</div><h3>Flashcard &amp; Mindmap</h3><p>Ubah ringkasan menjadi kartu belajar dan peta konsep (paket Pro &amp; Bisnis).</p></div>
+        <div class="lp-card klik-timbul" onclick="buatKotakTimbul(this)"><div class="ic">⚡</div><h3>Ringkas instan</h3><p>Pilih panjang ringkasan: pendek, sedang, atau panjang.</p></div>
+        <div class="lp-card klik-timbul" onclick="buatKotakTimbul(this)"><div class="ic">📄</div><h3>Unggah dokumen</h3><p>Dukung PDF, Word (.docx), dan TXT langsung dari komputer.</p></div>
+        <div class="lp-card klik-timbul" onclick="buatKotakTimbul(this)"><div class="ic">🏷️</div><h3>Kata kunci otomatis</h3><p>Temukan istilah penting dari teks dalam sekali lihat.</p></div>
+        <div class="lp-card klik-timbul" onclick="buatKotakTimbul(this)"><div class="ic">🗂️</div><h3>Flashcard &amp; Mindmap</h3><p>Ubah ringkasan menjadi kartu belajar dan peta konsep (paket Pro &amp; Bisnis).</p></div>
       </div>
     </div>
   </section>
@@ -202,13 +222,70 @@
       <p class="sub">Mulai gratis, tingkatkan kapan saja saat kebutuhan bertambah.</p>
       <div class="lp-grid c3">
         {% for kode, p in PLANS.items() %}
-        <div class="lp-card lp-plan {{ 'pop' if kode == 'pro' }}">
-          {% if kode == 'pro' %}<span class="tag">Populer</span>{% endif %}
-          <h3>{{ p['nama'] }}</h3>
-          <div class="harga">{{ p['harga']|rupiah }}<small>/bulan</small></div>
-          <ul>{% for f in p['fitur'] %}<li>{{ f }}</li>{% endfor %}</ul>
+        <div class="lp-card lp-plan klik-timbul {{ 'pop' if kode == 'pro' }}" onclick="buatKotakTimbul(this)">
+          <div>
+            {% if kode == 'pro' %}<span class="tag">Populer</span>{% endif %}
+            <h3>{{ p['nama'] }}</h3>
+            <div class="harga">{{ p['harga']|rupiah }}<small>/bulan</small></div>
+            <ul>{% for f in p['fitur'] %}<li>{{ f }}</li>{% endfor %}</ul>
+          </div>
+          <a href="{{ url_for('daftar') }}" class="lp-btn" style="margin-top:20px;width:100%;text-align:center">
+            {{ 'Mulai gratis' if kode == 'gratis' else 'Pilih ' + p['nama'] }}
+          </a>
         </div>
         {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ / PERTANYAAN YANG SERING MUNCUL -->
+  <section class="lp-sec" id="faq">
+    <div class="lp-wrap">
+      <h2 style="margin-bottom:36px">Pertanyaan yang sering muncul</h2>
+      <div class="lp-faq-grid">
+        <div class="lp-faq-col">
+          <div class="lp-faq-item aktif" onclick="bukaTutupFaq(this)">
+            <div class="lp-faq-q">
+              <span>Format dokumen apa saja yang didukung?</span>
+              <span class="lp-faq-icon">+</span>
+            </div>
+            <div class="lp-faq-a">Anda dapat menempel teks secara langsung atau mengunggah file berformat PDF, Microsoft Word (.docx), dan TXT maksimal 5 MB.</div>
+          </div>
+
+          <div class="lp-faq-item" onclick="bukaTutupFaq(this)">
+            <div class="lp-faq-q">
+              <span>Apakah PDF hasil scan (gambar) bisa diringkas?</span>
+              <span class="lp-faq-icon">+</span>
+            </div>
+            <div class="lp-faq-a">Saat ini RingkasAI hanya membaca dokumen yang berisi teks digital, sehingga file PDF hasil pemindaian gambar (scan) belum dapat diproses.</div>
+          </div>
+
+          <div class="lp-faq-item" onclick="bukaTutupFaq(this)">
+            <div class="lp-faq-q">
+              <span>Apakah hasil ringkasan bisa diunduh?</span>
+              <span class="lp-faq-icon">+</span>
+            </div>
+            <div class="lp-faq-a">Bisa. Setiap hasil ringkasan otomatis tersimpan di menu Riwayat dan dapat diunduh kembali dalam format PDF, Word (.docx), maupun TXT.</div>
+          </div>
+        </div>
+
+        <div class="lp-faq-col">
+          <div class="lp-faq-item" onclick="bukaTutupFaq(this)">
+            <div class="lp-faq-q">
+              <span>Apakah RingkasAI benar-benar gratis?</span>
+              <span class="lp-faq-icon">+</span>
+            </div>
+            <div class="lp-faq-a">Ya! Paket Gratis tersedia selamanya dengan kuota 5 ringkasan per hari dan batas maksimal 3.000 karakter per ringkasan.</div>
+          </div>
+
+          <div class="lp-faq-item" onclick="bukaTutupFaq(this)">
+            <div class="lp-faq-q">
+              <span>Apa kelebihan paket Pro dan Bisnis?</span>
+              <span class="lp-faq-icon">+</span>
+            </div>
+            <div class="lp-faq-a">Pelanggan Pro dan Bisnis mendapatkan kuota harian hingga 1.000 ringkasan, batas karakter lebih panjang, riwayat tanpa batas, kata kunci otomatis, serta akses ke fitur Flashcard dan Mindmap per bab.</div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -221,6 +298,76 @@
       <a href="{{ url_for('daftar') }}" class="lp-btn lg">Daftar gratis sekarang</a>
     </div>
   </div>
+
+  <!-- Bagian Testimoni & Form Komentar Manual -->
+  <section id="ulasan" class="testimoni-section">
+    <div class="testimoni-container">
+      <h2 class="testimoni-title">Kata mereka yang sudah mencoba</h2>
+      <p class="testimoni-subtitle">
+        Cerita langsung dari pengguna yang meringkas dokumennya di Ringkas AI. Tulis pengalamanmu di bawah!
+      </p>
+
+      {% with msgs = get_flashed_messages(with_categories=true) %}
+        {% for kat, pesan in msgs %}
+          <div class="flash {{ kat }}" style="max-width:640px;margin:0 auto 20px;text-align:center">{{ pesan }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <!-- Form Tambah Komentar Manual -->
+      <form action="{{ url_for('tambah_ulasan') }}" method="POST" class="testimoni-form">
+        <div class="form-row">
+          <input type="text" name="nama" placeholder="Nama Anda *" required maxlength="60">
+          <input type="text" name="peran" placeholder="Profesi / Instansi (cth: Mahasiswa UDINUS)" maxlength="60">
+        </div>
+        <textarea name="komentar" rows="3" placeholder="Tulis ulasan atau pengalaman Anda menggunakan Ringkas AI... *" required maxlength="400"></textarea>
+        <button type="submit" class="btn-kirim-ulasan">Kirim Ulasan</button>
+      </form>
+
+      <!-- Daftar Kartu Review -->
+      <div class="testimoni-grid">
+        <!-- Ulasan Baru dari Database (Muncul di Urutan Teratas) -->
+        {% for r in ulasan %}
+        <div class="testimoni-card">
+          <p class="testimoni-quote">“{{ r.komentar }}”</p>
+          <div class="testimoni-author">
+            <div class="testimoni-avatar">{{ r.nama[0]|upper }}</div>
+            <div>
+              <div class="testimoni-name">{{ r.nama }}</div>
+              <div class="testimoni-role">{{ r.peran }}</div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+
+        <!-- Ulasan Bawaan (Tetap Tampil agar Halaman Tidak Sepi) -->
+        <div class="testimoni-card">
+          <p class="testimoni-quote">
+            “Sangat membantu buat ngeringkas jurnal dan materi kuliah yang puluhan halaman. Fitur Flashcard &amp; Mindmap-nya juga bikin belajar lebih cepat!”
+          </p>
+          <div class="testimoni-author">
+            <div class="testimoni-avatar" style="color: #5b5ef0;">A</div>
+            <div>
+              <div class="testimoni-name">Alya Rahma</div>
+              <div class="testimoni-role">Mahasiswi Teknik Informatika</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="testimoni-card">
+          <p class="testimoni-quote">
+            “Tinggal unggah file PDF atau Word, langsung keluar poin-poin pentingnya per bab. Hemat waktu banget saat harus baca banyak laporan penelitian.”
+          </p>
+          <div class="testimoni-author">
+            <div class="testimoni-avatar" style="color: #e67e22;">B</div>
+            <div>
+              <div class="testimoni-name">Bima Pratama</div>
+              <div class="testimoni-role">Peneliti &amp; Asisten Dosen</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- FOOTER + CONTACT PERSON -->
   <footer class="lp-foot" id="kontak">
@@ -269,5 +416,24 @@
     requestAnimationFrame(langkah);
   });
 })();
+
+// efek kotak timbul saat diklik (berlaku untuk Cara kerja, Fitur utama, dan Pilih paket)
+function buatKotakTimbul(el) {
+  var sudahTerpilih = el.classList.contains('terpilih');
+  var wadah = el.parentElement;
+  if (wadah) {
+    wadah.querySelectorAll('.klik-timbul').forEach(function (card) {
+      card.classList.remove('terpilih');
+    });
+  }
+  if (!sudahTerpilih) {
+    el.classList.add('terpilih');
+  }
+}
+
+// buka-tutup jawaban FAQ (+ berputar menjadi x)
+function bukaTutupFaq(item) {
+  item.classList.toggle('aktif');
+}
 </script>
 {% endblock %}

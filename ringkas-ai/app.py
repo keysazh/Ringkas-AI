@@ -9,13 +9,17 @@ from functools import wraps
 
 import psycopg2
 import psycopg2.extras
+import requests
 from docx import Document
-from flask import (Flask, flash, g, jsonify, redirect, render_template,
+from xml.sax.saxutils import escape as xml_escape
+from dotenv import load_dotenv
+from flask import (Flask, Response, flash, g, jsonify, redirect, render_template,
                    request, session, url_for)
 from pypdf import PdfReader
+from requests.auth import HTTPBasicAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "")
+load_dotenv(override=True)
 
 app = Flask(__name__, static_folder="public", static_url_path="")
 app.secret_key = os.environ.get("SECRET_KEY", "ganti-ini-di-produksi")
@@ -103,6 +107,16 @@ CREATE TABLE IF NOT EXISTS payments (
     dibuat TEXT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
+CREATE TABLE IF NOT EXISTS reviews (
+    id SERIAL PRIMARY KEY,
+    nama TEXT NOT NULL,
+    peran TEXT,
+    komentar TEXT NOT NULL,
+    dibuat TEXT NOT NULL
+);
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS order_id TEXT;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'settlement';
+UPDATE payments SET order_id = 'RAI-' || LPAD(id::text, 6, '0') WHERE order_id IS NULL;
 """
 
 
@@ -128,9 +142,14 @@ class DB:
 
 
 def _koneksi():
-    if not DATABASE_URL:
+    db_url = os.environ.get("DATABASE_URL", "").strip()
+    if not db_url:
         raise RuntimeError("Environment variable DATABASE_URL belum diisi.")
-    return psycopg2.connect(DATABASE_URL, sslmode=os.environ.get("DB_SSLMODE", "require"), connect_timeout=10)
+    return psycopg2.connect(
+        db_url,
+        sslmode=os.environ.get("DB_SSLMODE", "require"),
+        connect_timeout=10,
+    )
 
 
 _skema_siap = False
@@ -383,7 +402,32 @@ def statistik_pengunjung():
 def beranda():
     if "user_id" in session:
         return redirect(url_for("dasbor"))
-    return render_template("beranda.html", stat=statistik_pengunjung(), kontak=KONTAK)
+    ulasan = get_db().execute(
+        "SELECT * FROM reviews ORDER BY id DESC LIMIT 12"
+    ).fetchall()
+    return render_template("beranda.html", stat=statistik_pengunjung(), kontak=KONTAK, ulasan=ulasan)
+
+
+@app.route("/ulasan", methods=["POST"])
+def tambah_ulasan():
+    nama = request.form.get("nama", "").strip()
+    peran = request.form.get("peran", "").strip() or "Pengguna Ringkas AI"
+    komentar = request.form.get("komentar", "").strip()
+
+    if not nama or not komentar:
+        flash("Nama dan komentar wajib diisi.", "error")
+    elif len(komentar) > 400:
+        flash("Komentar maksimal 400 karakter.", "error")
+    else:
+        db = get_db()
+        db.execute(
+            "INSERT INTO reviews (nama, peran, komentar, dibuat) VALUES (?, ?, ?, ?)",
+            (nama[:60], peran[:60], komentar, now())
+        )
+        db.commit()
+        flash("Terima kasih! Ulasan Anda berhasil ditambahkan.", "ok")
+
+    return redirect(url_for("beranda") + "#ulasan")
 
 
 @app.route("/daftar", methods=["GET", "POST"])
@@ -613,6 +657,137 @@ def hapus_riwayat(sid):
 
 
 # ----------------------------------------------------------------------------
+# Unduh ringkasan (PDF / Word), termasuk ringkasan per bab
+# ----------------------------------------------------------------------------
+def _data_unduhan(s):
+    return {
+        "judul": s["judul"],
+        "tanggal": tanggal(s["dibuat"]),
+        "ringkasan": s["ringkasan"],
+        "kunci": [k for k in (s["kata_kunci"] or "").split(",") if k],
+        "kata_asli": s["kata_asli"], "kata_ringkas": s["kata_ringkas"],
+        "bab": ringkasan_per_bab(s["asli"]),
+    }
+
+
+def _nama_berkas(judul, ekstensi):
+    dasar = re.sub(r"[^A-Za-z0-9]+", "_", judul).strip("_")[:40] or "ringkasan"
+    return f"Ringkasan_{dasar}.{ekstensi}"
+
+
+def buat_docx(d):
+    doc = Document()
+    doc.add_heading(d["judul"], level=0)
+    doc.add_paragraph(f"RingkasAI \u00b7 {d['tanggal']} \u00b7 {d['kata_asli']} kata menjadi {d['kata_ringkas']} kata")
+    doc.add_heading("Ringkasan", level=1)
+    doc.add_paragraph(d["ringkasan"])
+    if d["kunci"]:
+        p = doc.add_paragraph()
+        p.add_run("Kata kunci: ").bold = True
+        p.add_run(", ".join(d["kunci"]))
+    if d["bab"]:
+        doc.add_heading("Ringkasan per bab", level=1)
+        for b in d["bab"]:
+            doc.add_heading(b["nama"], level=2)
+            for poin in b["poin"]:
+                doc.add_paragraph(poin, style="List Bullet")
+            if b["kunci"]:
+                p = doc.add_paragraph()
+                p.add_run("Kata kunci: ").bold = True
+                p.add_run(", ".join(b["kunci"]))
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def buat_pdf(d):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import cm
+    from reportlab.platypus import ListFlowable, ListItem, Paragraph, SimpleDocTemplate, Spacer
+
+    def aman(t):  # font bawaan PDF hanya mengenal Latin-1/cp1252
+        return xml_escape(str(t).encode("cp1252", "replace").decode("cp1252"))
+
+    st = getSampleStyleSheet()
+    h1 = ParagraphStyle("h1", parent=st["Heading1"], textColor="#5b5ef0", fontSize=20, spaceAfter=4)
+    h2 = ParagraphStyle("h2", parent=st["Heading2"], fontSize=14, spaceBefore=14, spaceAfter=4)
+    h3 = ParagraphStyle("h3", parent=st["Heading3"], fontSize=12, spaceBefore=10, spaceAfter=3, textColor="#1e2140")
+    isi = ParagraphStyle("isi", parent=st["BodyText"], fontSize=11, leading=16)
+    kecil = ParagraphStyle("kecil", parent=isi, fontSize=9, textColor="#6b7090")
+
+    el = [Paragraph(aman(d["judul"]), h1),
+          Paragraph(aman(f"RingkasAI \u00b7 {d['tanggal']} \u00b7 {d['kata_asli']} kata menjadi {d['kata_ringkas']} kata"), kecil),
+          Paragraph("Ringkasan", h2), Paragraph(aman(d["ringkasan"]), isi)]
+    if d["kunci"]:
+        el.append(Spacer(1, 6))
+        el.append(Paragraph("<b>Kata kunci:</b> " + aman(", ".join(d["kunci"])), isi))
+    if d["bab"]:
+        el.append(Paragraph("Ringkasan per bab", h2))
+        for b in d["bab"]:
+            el.append(Paragraph(aman(b["nama"]), h3))
+            el.append(ListFlowable([ListItem(Paragraph(aman(p), isi)) for p in b["poin"]],
+                                   bulletType="bullet", start="\u2022", leftIndent=14))
+            if b["kunci"]:
+                el.append(Paragraph("<b>Kata kunci:</b> " + aman(", ".join(b["kunci"])), kecil))
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.2 * cm,
+                      topMargin=2 * cm, bottomMargin=2 * cm, title=d["judul"][:100]).build(el)
+    return buf.getvalue()
+
+
+def buat_txt(d):
+    baris = [d["judul"], "=" * min(len(d["judul"]), 60),
+             f"RingkasAI \u00b7 {d['tanggal']} \u00b7 {d['kata_asli']} kata menjadi {d['kata_ringkas']} kata",
+             "", "RINGKASAN", d["ringkasan"]]
+    if d["kunci"]:
+        baris += ["", "Kata kunci: " + ", ".join(d["kunci"])]
+    if d["bab"]:
+        baris += ["", "RINGKASAN PER BAB"]
+        for b in d["bab"]:
+            baris += ["", b["nama"]] + [f"- {p}" for p in b["poin"]]
+            if b["kunci"]:
+                baris.append("  Kata kunci: " + ", ".join(b["kunci"]))
+    return ("\n".join(baris) + "\n").encode("utf-8")
+
+
+def _kirim_unduhan(s, fmt):
+    d = _data_unduhan(s)
+    isi = {"pdf": buat_pdf, "docx": buat_docx, "txt": buat_txt}[fmt](d)
+    mime = {"pdf": "application/pdf", "txt": "text/plain; charset=utf-8",
+            "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}[fmt]
+    return Response(isi, mimetype=mime, headers={
+        "Content-Disposition": f'attachment; filename="{_nama_berkas(s["judul"], fmt)}"',
+        "Cache-Control": "no-store"})
+
+
+@app.route("/riwayat/<int:sid>/unduh/<fmt>")
+@login_required
+def unduh_ringkasan(sid, fmt):
+    if fmt not in ("pdf", "docx", "txt"):
+        return jsonify(error="Format tidak dikenal."), 404
+    s = ringkasan_milik(sid)
+    if not s:
+        flash("Ringkasan tidak ditemukan.", "error")
+        return redirect(url_for("riwayat"))
+    return _kirim_unduhan(s, fmt)
+
+
+@app.route("/riwayat/terbaru/unduh/<fmt>")
+@login_required
+def unduh_terbaru(fmt):
+    """Unduh ringkasan paling baru milik pengguna (dipakai tombol di halaman Ringkas AI)."""
+    if fmt not in ("pdf", "docx", "txt"):
+        return jsonify(error="Format tidak dikenal."), 404
+    s = get_db().execute("SELECT * FROM summaries WHERE user_id=? ORDER BY id DESC LIMIT 1",
+                         (session["user_id"],)).fetchone()
+    if not s:
+        flash("Belum ada ringkasan untuk diunduh.", "error")
+        return redirect(url_for("halaman_ringkas"))
+    return _kirim_unduhan(s, fmt)
+
+
+# ----------------------------------------------------------------------------
 # Flashcard & Mindmap (khusus pelanggan Pro / Bisnis)
 # ----------------------------------------------------------------------------
 def ringkasan_milik(sid):
@@ -655,8 +830,74 @@ def _bersih_md(teks, maks=110):
     return teks
 
 
+BAB_RE = re.compile(
+    r"^\s*(?:BAB|Bab|BAGIAN|Bagian|CHAPTER|Chapter)\s+([IVXLC]+|\d+)\b[\s.:\-\u2013\u2014]*(.*)$")
+
+
+def pisah_per_bab(asli):
+    """Pecah teks menjadi [(judul_bab, isi)] berdasarkan penanda 'BAB I', 'Bab 2', 'Bagian 3', dst.
+    Mengembalikan [] bila teks tidak punya penanda bab."""
+    baris = asli.splitlines()
+    penanda = []  # (indeks_baris, label, judul_di_baris_yang_sama)
+    for i, b in enumerate(baris):
+        if "...." in b:          # baris daftar isi (titik-titik penunjuk halaman)
+            continue
+        m = BAB_RE.match(b)
+        if m and len(b) <= 120:
+            penanda.append((i, m.group(1), m.group(2).strip()))
+    if len(penanda) < 2:
+        return []
+    hasil = []
+    for k, (i, label, judul) in enumerate(penanda):
+        akhir = penanda[k + 1][0] if k + 1 < len(penanda) else len(baris)
+        isi = baris[i + 1:akhir]
+        if not judul:  # judul bab sering ada di baris berikutnya
+            while isi and not isi[0].strip():
+                isi.pop(0)
+            if isi and len(isi[0].split()) <= 10 and not isi[0].strip().endswith("."):
+                judul = isi.pop(0).strip()
+        teks = "\n".join(isi).strip()
+        if hitung_kata(teks) >= 12:  # abaikan entri daftar isi / bab kosong
+            nama = f"Bab {label.upper()}" + (f" \u2013 {judul.title() if judul.isupper() else judul}" if judul else "")
+            hasil.append((nama, teks))
+    return hasil if len(hasil) >= 2 else []
+
+
+def pisah_per_bagian(asli, maks_bagian=5):
+    """Cadangan untuk teks tanpa penanda bab: bagi paragraf menjadi beberapa bagian berurutan."""
+    paragraf = [p.strip() for p in re.split(r"\n\s*\n", asli) if hitung_kata(p) >= 12]
+    if len(paragraf) < 3:
+        return []
+    n = min(maks_bagian, len(paragraf))
+    ukuran = -(-len(paragraf) // n)
+    return [(f"Bagian {k + 1}", "\n\n".join(paragraf[i:i + ukuran]))
+            for k, i in enumerate(range(0, len(paragraf), ukuran))]
+
+
+def ringkasan_per_bab(asli):
+    """[{nama, poin:[kalimat], kunci:[kata]}] untuk tiap bab (atau bagian) pada teks. [] bila tak bisa dibagi."""
+    hasil = []
+    for nama, isi in (pisah_per_bab(asli) or pisah_per_bagian(asli)):
+        ring, kunci = ringkas_teks(isi, "sedang")
+        if len(pecah_kalimat(ring)) < 2 and len(pecah_kalimat(isi)) >= 3:
+            ring, kunci = ringkas_teks(isi, "panjang")  # minimal 2 poin bila bab cukup panjang
+        hasil.append({"nama": nama, "poin": pecah_kalimat(ring)[:4] or [ring], "kunci": kunci[:4]})
+    return hasil
+
+
 def buat_mindmap_md(judul, ringkasan, asli):
-    """Peta konsep berbentuk outline markdown: judul -> topik utama -> poin."""
+    """Peta konsep outline markdown. Bila teks punya bab: judul -> tiap bab -> ringkasan bab tsb.
+    Tanpa bab: dibagi per bagian. Terlalu pendek: dikelompokkan per topik kata kunci."""
+    bab = ringkasan_per_bab(asli)
+    md = [f"# {_bersih_md(judul, 60)}"]
+    if bab:
+        for b in bab:
+            md.append(f"## {_bersih_md(b['nama'], 60)}")
+            md += [f"- {_bersih_md(k)}" for k in b["poin"]]
+            if b["kunci"]:
+                md.append(f"- Kata kunci: {', '.join(b['kunci'])}")
+        return "\n".join(md)
+
     kalimat = pecah_kalimat(ringkasan) or pecah_kalimat(asli)
     freq = Counter(w for k in pecah_kalimat(asli) for w in tokenisasi(k))
     topik = [w for w, _ in freq.most_common(5)]
@@ -669,8 +910,6 @@ def buat_mindmap_md(judul, ringkasan, asli):
             cabang[min(cocok, key=lambda t: (len(cabang[t]), -freq[t]))].append(k)
         else:
             lain.append(k)
-
-    md = [f"# {_bersih_md(judul, 60)}"]
     for t in topik:
         if cabang[t]:
             md.append(f"## {t.capitalize()}")
@@ -725,7 +964,7 @@ def api_mindmap(sid):
 
 
 # ----------------------------------------------------------------------------
-# Langganan (simulasi pembayaran)
+# Langganan & Pembayaran Midtrans
 # ----------------------------------------------------------------------------
 @app.route("/langganan")
 @login_required
@@ -733,7 +972,101 @@ def langganan():
     u = user_sekarang()
     pembayaran = get_db().execute(
         "SELECT * FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 10", (u["id"],)).fetchall()
-    return render_template("langganan.html", pembayaran=pembayaran)
+    return render_template(
+        "langganan.html",
+        pembayaran=pembayaran,
+        client_key=os.getenv("MIDTRANS_CLIENT_KEY", "")
+    )
+
+
+@app.route("/bukti/<order_id>")
+@login_required
+def bukti(order_id):
+    t = get_db().execute(
+        "SELECT * FROM payments WHERE order_id=? AND user_id=?",
+        (order_id, session["user_id"])).fetchone()
+    if not t:
+        flash("Bukti pembayaran tidak ditemukan.", "error")
+        return redirect(url_for("langganan"))
+    return render_template("bukti.html", t=t)
+
+
+@app.route("/api/bayar", methods=["POST"])
+@login_required
+def api_bayar():
+    data = request.get_json(silent=True) or {}
+    kode = data.get("plan") or data.get("kode") or data.get("paket")
+
+    if kode not in PLANS or kode == "gratis":
+        return jsonify({"error": "Paket tidak valid"}), 400
+
+    uid = session["user_id"]
+    db = get_db()
+    user = db.execute("SELECT nama, email FROM users WHERE id=?", (uid,)).fetchone()
+
+    order_id = "RAI-" + uuid.uuid4().hex[:10].upper()
+    harga = int(PLANS[kode]["harga"])
+
+    db.execute(
+        "INSERT INTO payments (user_id, plan, jumlah, dibuat, order_id, status) VALUES (?, ?, ?, ?, ?, ?)",
+        (uid, kode, harga, now(), order_id, "pending")
+    )
+    db.commit()
+
+    server_key = os.getenv("MIDTRANS_SERVER_KEY", "")
+    url = "https://app.sandbox.midtrans.com/snap/v1/transactions"
+    payload = {
+        "transaction_details": {
+            "order_id": order_id,
+            "gross_amount": harga
+        },
+        "item_details": [{
+            "id": kode,
+            "price": harga,
+            "quantity": 1,
+            "name": f"Paket {PLANS[kode]['nama']} - Ringkas AI"
+        }],
+        "customer_details": {
+            "first_name": user["nama"] if user else "Pengguna",
+            "email": user["email"] if user else "user@example.com"
+        }
+    }
+
+    res = requests.post(
+        url,
+        json=payload,
+        auth=HTTPBasicAuth(server_key, ""),
+        headers={"Accept": "application/json", "Content-Type": "application/json"}
+    )
+
+    if res.status_code not in (200, 201):
+        return jsonify({"error": "Gagal membuat transaksi Midtrans", "detail": res.text}), 500
+
+    snap_data = res.json()
+    return jsonify({
+        "token": snap_data.get("token"),
+        "snap_token": snap_data.get("token"),
+        "redirect_url": snap_data.get("redirect_url"),
+        "order_id": order_id
+    })
+
+
+@app.route("/api/midtrans/notification", methods=["POST"])
+def midtrans_webhook():
+    data = request.get_json(silent=True) or {}
+    order_id = data.get("order_id")
+    status = data.get("transaction_status")
+
+    if order_id and status in ("settlement", "capture"):
+        db = get_db()
+        pay = db.execute("SELECT user_id, plan FROM payments WHERE order_id=?", (order_id,)).fetchone()
+        if pay:
+            berakhir = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
+            db.execute("UPDATE payments SET status='settlement' WHERE order_id=?", (order_id,))
+            db.execute("UPDATE users SET plan=?, plan_berakhir=? WHERE id=?", (pay["plan"], berakhir, pay["user_id"]))
+            db.commit()
+
+    return jsonify({"status": "ok"})
 
 
 @app.route("/langganan/pilih", methods=["POST"])
@@ -751,8 +1084,9 @@ def pilih_paket():
     else:
         berakhir = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
         db.execute("UPDATE users SET plan=?, plan_berakhir=? WHERE id=?", (kode, berakhir, uid))
-        db.execute("INSERT INTO payments (user_id,plan,jumlah,dibuat) VALUES (?,?,?,?)",
-                   (uid, kode, PLANS[kode]["harga"], now()))
+        order_id = "RAI-" + uuid.uuid4().hex[:10].upper()
+        db.execute("INSERT INTO payments (user_id,plan,jumlah,dibuat,order_id,status) VALUES (?,?,?,?,?,?)",
+                   (uid, kode, PLANS[kode]["harga"], now(), order_id, "settlement"))
         flash(f"Paket {PLANS[kode]['nama']} aktif selama 30 hari. "
               "(Simulasi: belum terhubung ke payment gateway.)", "ok")
     db.commit()
@@ -790,7 +1124,6 @@ def pengaturan():
                 flash("Kata sandi diperbarui.", "ok")
         return redirect(url_for("pengaturan"))
     return render_template("pengaturan.html")
-
 
 
 if __name__ == "__main__":
