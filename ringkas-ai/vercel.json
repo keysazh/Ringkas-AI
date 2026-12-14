@@ -8,6 +8,10 @@
   ],
   "routes": [
     {
+      "src": "/(css|js|images|img|assets)/(.*)",
+      "dest": "/public/$1/$2"
+    },
+    {
       "src": "/(.*)",
       "dest": "app.py"
     }
