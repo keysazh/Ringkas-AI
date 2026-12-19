@@ -21,7 +21,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 load_dotenv(override=True)
 
-app = Flask(__name__, static_folder="public", static_url_path="")
+app = Flask(__name__, static_folder="aset", static_url_path="/aset")
 app.secret_key = os.environ.get("SECRET_KEY", "ganti-ini-di-produksi")
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB
 
